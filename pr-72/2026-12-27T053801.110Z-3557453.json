@@ -1,0 +1,1304 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/pr-review/pr-review",
+    "pr": 72,
+    "github": {
+      "slug": "jerridan/pr-review",
+      "title": "Let a caller of the review workflow choose its runner",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/pr-review",
+      "url": "https://github.com/jerridan/pr-review/pull/72"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "0564c4e7576b4b6dc5e734be3b506208f344d69e",
+    "head": "3557453009d77d6b7c26fb00e250dee1e65c4d48",
+    "started_at": "2026-12-27T05:38:01.110Z",
+    "tool_version": "0.21.0",
+    "config_hash": null,
+    "config": {
+      "files": [],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": false,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Let a caller of the review workflow choose its runner\n\nCloses #71\n\n## What changes\n\n- `.github/workflows/review.yml` gets one input, `runner`. It is a string that holds a JSON array of runner labels. The default is `'[\"ubuntu-latest\"]'`, so a caller that sets nothing runs on a GitHub-hosted runner, as before.\n- The job has `runs-on: ${{ fromJSON(inputs.runner) }}`.\n- The records step runs `git worktree prune` before `git worktree add`.\n- The README has a new section, \"The runner\". It holds the warning for a public repository and the list of what a self-hosted runner must provide.\n- The version goes from 0.21.0 to 0.22.0. The version check of CI requires a bump for a change to `review.yml`.\n\nThe permissions of the job and the pinned actions do not change.\n\n## Choices\n\n- **One string input with a JSON array.** A `workflow_call` input has no array type, and a caller must be able to give more than one label. `fromJSON` is the smallest way to do that.\n- **What I cut:** a plain label such as `runner: ubuntu-24.04`. The value is always a JSON array, so there is one rule and no branch in the expression. A value that is not JSON fails the job at the start. I also cut a runner group and a second input for the system.\n- **No test of the job on a self-hosted runner.** This repo has none, and it is public.\n\n## What a self-hosted runner changes for the token and the key\n\nI read each step of the job and of `action.yml`.\n\n- The job token (`GH_TOKEN`) and `CLAUDE_CODE_OAUTH_TOKEN` are in the environment of processes on the caller's machine during the job. Another process of the same user can read them there.\n- No step writes a token to a file. The two checkouts set `persist-credentials: false`. `gh auth setup-git` writes only the name of the helper to the global git configuration. The CLI gets the two values from its environment, and the SDK query has `persistSession: false`.\n- The job token stops at the end of the job. `CLAUDE_CODE_OAUTH_TOKEN` does not.\n- A runner keeps files between jobs. The workspace stays, with the checkout of the pull request and the checkout of pr-review. The records, the build and the stdout file are in the runner temp directory, which the runner empties after each job.\n- `gh auth setup-git` leaves `gh` as the git credential helper for GitHub in the global git configuration of the runner user. It holds no token.\n- A custom reviewer with Bash runs its commands on the caller's machine.\n\n**Clean-up:** no step must clean up a secret, because no step writes one to disk. I added one clean-up for a different reason. The records worktree is in the runner temp directory, and its entry is in `.git/worktrees` of the workspace. On a runner that keeps the workspace, the next job finds the entry with no directory, and `git worktree add -B pr-review-records` then fails with \"already used by worktree\". `git worktree prune` removes the entry. A test shows the failure and the fix.\n\n## Tools\n\nThe job needs `bash`, `git` 2.18 or later, `gh` 2.40 or later, `rm` and `cp`, and a home directory that the runner user can write. `actions/setup-node` installs Node 20 and npm. The job needs no `docker`, no `python` and no `jq`.\n\n## How a caller proves the input\n\n1. In a private repository with a self-hosted runner, call the workflow at the commit of the release `v0.22.0`:\n\n   ```yaml\n       uses: jerridan/pr-review/.github/workflows/review.yml@<sha> # v0.22.0\n       with:\n         runner: '[\"self-hosted\", \"<label>\"]'\n       secrets: inherit\n   ```\n\n2. Open a pull request. In the run, the header of the `review` job names the self-hosted runner, and the review posts.\n3. Push a second commit to the same pull request. The second run on the same runner must pass the step \"Check out the records branch\". This proves the prune.\n4. Remove the `with:` block. The job runs on a GitHub-hosted runner again.\n\n## Not checked\n\n- No job ran on a self-hosted runner.\n- I did not check what the Claude Code process writes in the home directory of the runner user. The workflow gives it the token in the environment only.\n- Locally, `npm test` had 5 to 16 time-outs of 5 seconds in tests that this change does not touch, on a machine under load. The same files pass when they run alone. CI is the proof.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZdMAaLqxZa32qFn31N\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": ".github/workflows/review.yml",
+        "hunks": 2
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design/high-level-design.md",
+        "hunks": 1
+      },
+      {
+        "path": "package.json",
+        "hunks": 1
+      },
+      {
+        "path": "test/packaging.test.ts",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [
+      {
+        "path": "package-lock.json",
+        "reason": "generated"
+      }
+    ],
+    "sensitive_files": [
+      ".github/workflows/review.yml"
+    ],
+    "triage": {
+      "tier": "full",
+      "reason": "The change alters a sensitive reusable CI workflow (a new runner input feeding runs-on via fromJSON, plus a git worktree prune step), which affects security and public interfaces.",
+      "confidence": "high",
+      "categories": [
+        "security",
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        ".github/workflows/review.yml: runs-on: ${{ fromJSON(inputs.runner) }} and the runner input default",
+        "  .github/workflows/review.yml: git worktree prune before the records worktree add",
+        "test/packaging.test.ts: runner input tests, which use a custom expression evaluator",
+        "test/packaging.test.ts: stale worktree entry test",
+        "README.md: self-hosted runner security claims"
+      ],
+      "file_notes": [
+        {
+          "file": ".github/workflows/review.yml",
+          "note": "New workflow_call input 'runner' (JSON array in a string, default [\"ubuntu-latest\"]) used in runs-on through fromJSON. A worktree prune step is added. This is sensitive."
+        },
+        {
+          "file": "test/packaging.test.ts",
+          "note": "New tests for the runner input default and override, the description warning, and checkout after a stale worktree entry."
+        },
+        {
+          "file": "README.md",
+          "note": "New 'The runner' section on self-hosted requirements and security caveats."
+        },
+        {
+          "file": "docs/design/high-level-design.md",
+          "note": "One sentence added about the runner input."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.22.0."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.22.0."
+        },
+        {
+          "file": "package.json",
+          "note": "Version bump to 0.22.0."
+        }
+      ],
+      "summary": "The reusable review workflow gets a new optional `runner` input. It is a JSON array of labels in a string, and the job uses it in `runs-on` through `fromJSON`. The default is ubuntu-latest. The records step now runs `git worktree prune`, so a self-hosted runner that keeps its workspace between jobs does not trip over a stale worktree entry. The change also adds tests, README and design docs, and a version bump to 0.22.0."
+    },
+    "tier": "full",
+    "tier_reason": "Sensitive paths set a floor of full: .github/workflows/review.yml.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5226,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8075,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008165000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 377,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 9660,
+              "webSearchRequests": 0,
+              "costUSD": 0.0854398,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 51,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0862563
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".github/workflows/review.yml",
+            "start_line": 146,
+            "end_line": 150,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "On a self-hosted runner that keeps its workspace, the orphan path fails if an earlier job left a local `pr-review-records` branch and the remote branch was deleted later. In that case `git checkout --orphan pr-review-records` refuses a branch name that already exists.",
+            "evidence": "git -C \"$RECORDS_DIR\" checkout -q --orphan pr-review-records",
+            "suggested_fix": "Delete any stale local branch before the orphan checkout, for example `git -C \"$GITHUB_WORKSPACE\" branch -D pr-review-records 2>/dev/null || true` after the prune, or use `git switch --orphan` after you delete it.",
+            "explanation": "Before this change the workspace was always fresh, so no local branch could exist. A kept workspace can still hold the local branch that an earlier `worktree add -B` created, and `checkout --orphan` fails when the branch exists.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 21293,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8063,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008153000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1911,
+              "cacheReadInputTokens": 30736,
+              "cacheCreationInputTokens": 15598,
+              "webSearchRequests": 0,
+              "costUSD": 0.1691752,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1200,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16999050000000002
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10721,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8063,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008148000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 723,
+              "cacheReadInputTokens": 28887,
+              "cacheCreationInputTokens": 11241,
+              "webSearchRequests": 0,
+              "costUSD": 0.1101894,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 159,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11100420000000001
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2524,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13876,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013971,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 224,
+              "cacheReadInputTokens": 21885,
+              "cacheCreationInputTokens": 16082,
+              "webSearchRequests": 0,
+              "costUSD": 0.0687645,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 33,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0701616
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5732,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8069,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008184,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 472,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 9848,
+              "webSearchRequests": 0,
+              "costUSD": 0.0888438,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 95,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0896622
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "test/packaging.test.ts",
+            "start_line": 695,
+            "end_line": 697,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The description test matches a fixed phrase in the YAML text, so it restates the code and checks no behaviour.",
+            "evidence": "expect(runnerInput().description).toMatch(/public repository must never/);",
+            "suggested_fix": "Remove the test, or check the README section instead.",
+            "explanation": "It fails when the wording changes, not when the behaviour breaks. It also does not check the README warning, which is the warning a user reads.",
+            "needs_context": false
+          },
+          {
+            "file": "test/packaging.test.ts",
+            "start_line": 686,
+            "end_line": 692,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The runner tests run the expression through a home-made evaluator. They do not prove that GitHub accepts it or that an invalid JSON value fails the job.",
+            "evidence": "expect(runsOn({ runner: '[\"self-hosted\", \"linux\"]' })).toEqual([\"self-hosted\", \"linux\"]);",
+            "explanation": "The tests rely on the evaluator's fromJSON, and no test covers the invalid-JSON path that the description promises.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7440,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8065,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008179999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 989,
+              "cacheReadInputTokens": 30728,
+              "cacheCreationInputTokens": 11456,
+              "webSearchRequests": 0,
+              "costUSD": 0.058798800000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 103,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.059616800000000005
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "test/packaging.test.ts",
+          "start_line": 695,
+          "end_line": 697,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The description test matches a fixed phrase in the YAML text, so it restates the code and checks no behaviour.",
+          "evidence": "expect(runnerInput().description).toMatch(/public repository must never/);",
+          "suggested_fix": "Remove the test, or check the README section instead.",
+          "explanation": "It fails when the wording changes, not when the behaviour breaks. It also does not check the README warning, which is the warning a user reads.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect(runnerInput().description).toMatch(/public repository must never/);"
+          ],
+          "rationale": "The test does match a fixed phrase in the input description. It does guard that the safety warning stays in the workflow input, which is a deliberate choice for a security warning, so the finding is a matter of taste and not worth posting.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect(runnerInput().description).toMatch(/public repository must never/);",
+            "string. The default is a GitHub-hosted runner. A public repository",
+            "must never set a self-hosted runner: the pull request of a stranger"
+          ],
+          "rationale": "The finding is accurate: the test only checks that a fixed phrase appears in the input description, so it tests wording, not behaviour. Still, it is a cheap guard that keeps a security warning in the text GitHub shows to callers, and removing it would not improve correctness, so it is not worth the author's time.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect(runnerInput().description).toMatch(/public repository must never/);",
+            "string. The default is a GitHub-hosted runner. A public repository",
+            "must never set a self-hosted runner: the pull request of a stranger"
+          ],
+          "rationale": "The finding is accurate: the test only checks that a fixed phrase appears in the input description, so it tests wording, not behaviour. Still, it is a cheap guard that keeps a security warning in the text GitHub shows to callers, and removing it would not improve correctness, so it is not worth the author's time.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "test/packaging.test.ts",
+          "start_line": 686,
+          "end_line": 692,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The runner tests run the expression through a home-made evaluator. They do not prove that GitHub accepts it or that an invalid JSON value fails the job.",
+          "evidence": "expect(runsOn({ runner: '[\"self-hosted\", \"linux\"]' })).toEqual([\"self-hosted\", \"linux\"]);",
+          "explanation": "The tests rely on the evaluator's fromJSON, and no test covers the invalid-JSON path that the description promises.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect(runsOn({ runner: '[\"self-hosted\", \"linux\"]' })).toEqual([\"self-hosted\", \"linux\"]);"
+          ],
+          "rationale": "The tests evaluate the runs-on expression with a local evaluator, and none passes invalid JSON. The gap is real, but the failure comes from GitHub's own fromJSON, so a test against the local evaluator would prove little.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return evaluate(m[1] as string, { inputs });",
+            "function evaluate(src: string, ctx: Record<string, Value>): Value {",
+            "// contains, endsWith and fromJSON.",
+            "expect(runsOn({ runner: '[\"self-hosted\", \"linux\"]' })).toEqual([\"self-hosted\", \"linux\"]);"
+          ],
+          "rationale": "The claim is true. The runner tests use the test file's own expression evaluator, and no test covers invalid JSON. But the job gate and concurrency tests already rely on the same evaluator, and only a real GitHub run can show what GitHub does with invalid JSON. The description already says no job ran on a self-hosted runner and gives a manual check, so this finding mostly repeats the description and is not worth posting.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return evaluate(m[1] as string, { inputs });",
+            "function evaluate(src: string, ctx: Record<string, Value>): Value {",
+            "// contains, endsWith and fromJSON.",
+            "expect(runsOn({ runner: '[\"self-hosted\", \"linux\"]' })).toEqual([\"self-hosted\", \"linux\"]);"
+          ],
+          "rationale": "The claim is true. The runner tests use the test file's own expression evaluator, and no test covers invalid JSON. But the job gate and concurrency tests already rely on the same evaluator, and only a real GitHub run can show what GitHub does with invalid JSON. The description already says no job ran on a self-hosted runner and gives a manual check, so this finding mostly repeats the description and is not worth posting.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": ".github/workflows/review.yml",
+          "start_line": 146,
+          "end_line": 150,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "On a self-hosted runner that keeps its workspace, the orphan path fails if an earlier job left a local `pr-review-records` branch and the remote branch was deleted later. In that case `git checkout --orphan pr-review-records` refuses a branch name that already exists.",
+          "evidence": "git -C \"$RECORDS_DIR\" checkout -q --orphan pr-review-records",
+          "suggested_fix": "Delete any stale local branch before the orphan checkout, for example `git -C \"$GITHUB_WORKSPACE\" branch -D pr-review-records 2>/dev/null || true` after the prune, or use `git switch --orphan` after you delete it.",
+          "explanation": "Before this change the workspace was always fresh, so no local branch could exist. A kept workspace can still hold the local branch that an earlier `worktree add -B` created, and `checkout --orphan` fails when the branch exists.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "git -C \"$RECORDS_DIR\" checkout -q --orphan pr-review-records",
+            "git -C \"$GITHUB_WORKSPACE\" worktree add -B pr-review-records \\"
+          ],
+          "rationale": "On a kept workspace, `worktree add -B` leaves a local pr-review-records branch. If the remote branch is later deleted, `checkout --orphan` with that name fails because the branch exists. This is a rare path, since it needs someone to delete the remote records branch, but a self-hosted runner makes it possible.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+            "git -C \"$GITHUB_WORKSPACE\" worktree prune",
+            "git -C \"$RECORDS_DIR\" checkout -q --orphan pr-review-records"
+          ],
+          "rationale": "A kept workspace cannot reach the orphan path with a stale local branch. When actions/checkout v4 reuses an existing repository, it deletes every local branch under refs/heads. If that deletion fails, for example because a stale worktree still holds the branch, it wipes the directory and makes a fresh clone. So `checkout --orphan` should not meet an existing pr-review-records branch.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+            "git -C \"$GITHUB_WORKSPACE\" worktree prune",
+            "git -C \"$RECORDS_DIR\" checkout -q --orphan pr-review-records"
+          ],
+          "rationale": "A kept workspace cannot reach the orphan path with a stale local branch. When actions/checkout v4 reuses an existing repository, it deletes every local branch under refs/heads. If that deletion fails, for example because a stale worktree still holds the branch, it wipes the directory and makes a fresh clone. So `checkout --orphan` should not meet an existing pr-review-records branch.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6519476491,
+      "review_url": "https://github.com/jerridan/pr-review/pull/72#pullrequestreview-6519476491",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 160983068298
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5401,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6041,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006156000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 839,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 5553,
+            "webSearchRequests": 0,
+            "costUSD": 0.0307322,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0313478
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2524,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13876,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013971,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 224,
+            "cacheReadInputTokens": 21885,
+            "cacheCreationInputTokens": 16082,
+            "webSearchRequests": 0,
+            "costUSD": 0.0687645,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 33,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0701616
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5226,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8075,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008165000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 377,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 9660,
+            "webSearchRequests": 0,
+            "costUSD": 0.0854398,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 51,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0862563
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5732,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8069,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008184,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 472,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 9848,
+            "webSearchRequests": 0,
+            "costUSD": 0.0888438,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 95,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0896622
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10721,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8063,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008148000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 723,
+            "cacheReadInputTokens": 28887,
+            "cacheCreationInputTokens": 11241,
+            "webSearchRequests": 0,
+            "costUSD": 0.1101894,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 159,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11100420000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7440,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8065,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008179999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 989,
+            "cacheReadInputTokens": 30728,
+            "cacheCreationInputTokens": 11456,
+            "webSearchRequests": 0,
+            "costUSD": 0.058798800000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 103,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.059616800000000005
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3001,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11434,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011554,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 384,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10942,
+            "webSearchRequests": 0,
+            "costUSD": 0.0480487,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 91,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0492041
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3672,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11552,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011672000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 486,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 11060,
+            "webSearchRequests": 0,
+            "costUSD": 0.0495407,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 157,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0507079
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 21293,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8063,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008153000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1911,
+            "cacheReadInputTokens": 30736,
+            "cacheCreationInputTokens": 15598,
+            "webSearchRequests": 0,
+            "costUSD": 0.1691752,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1200,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16999050000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9033,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11560,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011690000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 729,
+            "cacheReadInputTokens": 19798,
+            "cacheCreationInputTokens": 11399,
+            "webSearchRequests": 0,
+            "costUSD": 0.10974759999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 166,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11091659999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5065,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10024,
+            "outputTokens": 480,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012424,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 455,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 666,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 9532,
+            "webSearchRequests": 0,
+            "costUSD": 0.045228700000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 296,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0464711
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12539,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11418,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011538,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 899,
+            "cacheReadInputTokens": 35307,
+            "cacheCreationInputTokens": 11779,
+            "webSearchRequests": 0,
+            "costUSD": 0.1192974,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 325,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12045120000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18609,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10020,
+            "outputTokens": 289,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011465,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 269,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1872,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 9524,
+            "webSearchRequests": 0,
+            "costUSD": 0.1145134,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1446,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1156599
+      }
+    ],
+    "total_cost_usd": 1.1114502,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 171,
+      "triage": 6136,
+      "find_verify": 46761,
+      "merge": 1
+    },
+    "errors": []
+  }
+}
