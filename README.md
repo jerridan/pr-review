@@ -324,6 +324,38 @@ The workflow runs one review for each PR at a time. A new push cancels the run i
 
 The action has two outputs: `record`, the record path, and `verdict`. The action reads no secret. The caller sets `CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` in `env`. `GH_TOKEN` is the job token, `${{ github.token }}`, in the reusable workflow. The run records the login that posted each review and reads the state of earlier runs as that login, so another token works once it has posted one review; before that, the run reads the viewer login, or `github-actions[bot]` when the token cannot read it.
 
+### The runner
+
+The review job runs on a GitHub-hosted runner, `ubuntu-latest`. The input `runner` selects another runner. Its value is the labels of the runner, as a JSON array in a string. GitHub gives the job to a runner that has every label.
+
+```yaml
+    uses: jerridan/pr-review/.github/workflows/review.yml@v<version>
+    with:
+      runner: '["self-hosted", "linux"]'
+    secrets: inherit
+```
+
+**A public repository must never run this job on a self-hosted runner.** The pull request of a stranger could then run code on that machine. Use a self-hosted runner only in a private repository where you trust each person who can open a pull request.
+
+Write the labels as fixed text in the workflow file. Never build the value from event text, such as a label or a branch name of the pull request.
+
+A self-hosted runner must provide these:
+
+- Linux with `bash`, and the standard tools `rm` and `cp`. The job is not tested on another system.
+- `git` 2.18 or later.
+- `gh` 2.40 or later.
+- A home directory that the runner user can write.
+- Network access to GitHub, to the Node download of `actions/setup-node`, to the npm registry and to the Claude API.
+
+The job installs Node 20 itself with `actions/setup-node`. It needs no `docker`, no `python` and no `jq`.
+
+A self-hosted runner changes these things:
+
+- The job token and `CLAUDE_CODE_OAUTH_TOKEN` are in the environment of processes on your machine while the job runs. Another process of the same user can read them. No step of the workflow writes a token to a file. The job token stops at the end of the job. `CLAUDE_CODE_OAUTH_TOKEN` does not, so do not share the runner with jobs that you do not trust.
+- A [custom reviewer](#custom-reviewers) with Bash runs its commands on your machine, as the runner user.
+- The runner keeps the workspace between jobs. The checkout of the pull request and the checkout of pr-review stay there until the next job replaces them. The records and the build are in the runner temp directory, which the runner empties after each job.
+- The step `gh auth setup-git` sets `gh` as the git credential helper for GitHub in the global git configuration of the runner user. This setting stays after the job. It holds no token.
+
 ### Fork PRs
 
 - A `pull_request` event from a fork gets a read-only token and no secrets. It cannot post. The workflow skips it.
