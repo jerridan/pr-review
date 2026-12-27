@@ -666,6 +666,39 @@ describe(".github/workflows/review.yml (R10)", () => {
       expect(input.required ?? false).toBe(false);
   });
 
+  describe("the runner input", () => {
+    function runsOn(inputs: Record<string, Value>): Value {
+      const job = loadJob() as Job & { "runs-on": string };
+      const m = /^\$\{\{([\s\S]*)\}\}$/.exec(job["runs-on"]);
+      if (!m) throw new Error("runs-on is not one expression");
+      return evaluate(m[1] as string, { inputs });
+    }
+
+    function runnerInput(): { type?: string; default?: string; description?: string } {
+      const call = loadWorkflow().on.workflow_call as {
+        inputs: Record<string, { type?: string; default?: string; description?: string }>;
+      };
+      return call.inputs.runner ?? {};
+    }
+
+    it("runs on GitHub's ubuntu-latest when the caller gives no runner", () => {
+      const input = runnerInput();
+      expect(input.type).toBe("string");
+      expect(runsOn({ runner: input.default })).toEqual(["ubuntu-latest"]);
+    });
+
+    it("runs on every label of the JSON array that the caller gives", () => {
+      expect(runsOn({ runner: '["self-hosted", "workhorse"]' })).toEqual([
+        "self-hosted",
+        "workhorse",
+      ]);
+    });
+
+    it("warns in its description against a self-hosted runner on a public repository", () => {
+      expect(runnerInput().description).toMatch(/public repository must never/);
+    });
+  });
+
   it("has one job with the three write permissions", () => {
     expect(loadJob().permissions).toEqual({
       "pull-requests": "write",
@@ -963,6 +996,19 @@ describe(".github/workflows/review.yml (R10)", () => {
     const pushed = run.push();
     expect(pushed.status, pushed.stderr).toBe(0);
     expect(remoteFiles(sandbox.remote)).toEqual(["pr-3/old.json", `pr-${PR_NUMBER}/new.json`]);
+  }, 30_000);
+
+  // A self-hosted runner keeps the workspace between jobs, and the runner
+  // empties its temp directory. So the next job finds the records worktree
+  // in the git metadata of the workspace, with no directory.
+  it("checks out the records again when an earlier job left its worktree entry", () => {
+    const sandbox = makeSandbox(true);
+    const run = recordsRun(sandbox);
+    expect(run.checkout().status).toBe(0);
+    rmSync(run.dir, { recursive: true, force: true });
+    const checked = run.checkout();
+    expect(checked.status, checked.stderr).toBe(0);
+    expect(readFileSync(join(run.dir, "pr-3", "old.json"), "utf8")).toBe("{}\n");
   }, 30_000);
 
   it("creates the records branch as an orphan when it is absent", () => {
