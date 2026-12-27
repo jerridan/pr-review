@@ -688,10 +688,7 @@ describe(".github/workflows/review.yml (R10)", () => {
     });
 
     it("runs on every label of the JSON array that the caller gives", () => {
-      expect(runsOn({ runner: '["self-hosted", "workhorse"]' })).toEqual([
-        "self-hosted",
-        "workhorse",
-      ]);
+      expect(runsOn({ runner: '["self-hosted", "linux"]' })).toEqual(["self-hosted", "linux"]);
     });
 
     it("warns in its description against a self-hosted runner on a public repository", () => {
