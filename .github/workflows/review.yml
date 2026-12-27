@@ -18,11 +18,24 @@
 name: pr-review
 
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      # The value is a JSON array in a string, because a workflow_call input
+      # has no array type. Only the caller's workflow file sets it. Never
+      # build it from event text.
+      runner:
+        description: >-
+          The labels of the runner for the review job, as a JSON array in a
+          string. The default is a GitHub-hosted runner. A public repository
+          must never set a self-hosted runner: the pull request of a stranger
+          could then run code on that machine.
+        type: string
+        required: false
+        default: '["ubuntu-latest"]'
 
 jobs:
   review:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner) }}
     permissions:
       pull-requests: write
       checks: write
@@ -121,6 +134,10 @@ jobs:
           found=0
           git -C "$GITHUB_WORKSPACE" ls-remote --exit-code --heads origin pr-review-records \
             > /dev/null || found=$?
+          # A self-hosted runner keeps the workspace between jobs and empties
+          # its temp directory. Remove the worktree entry of an earlier job,
+          # or "worktree add" refuses the branch.
+          git -C "$GITHUB_WORKSPACE" worktree prune
           if [ "$found" -eq 0 ]; then
             git -C "$GITHUB_WORKSPACE" fetch --no-tags origin \
               "+refs/heads/pr-review-records:refs/remotes/origin/pr-review-records"
